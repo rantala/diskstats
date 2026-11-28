@@ -45,6 +45,7 @@ sub print_diff {
 		print "\n";
 	}
 	foreach my $dev (sort keys %{$prev}) {
+		next unless exists $curr->{$dev};
 		foreach my $key (@keys) {
 			my $len = 5; $len = length($key)+1 if length($key) > $len;
 			$len=10 if $key eq "dev";
