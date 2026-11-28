@@ -8,6 +8,7 @@
 use strict;
 use warnings;
 use Data::Dumper; $Data::Dumper::Sortkeys=1;
+use IO::Handle;
 use POSIX qw/strftime/;
 #use Time::HiRes qw/sleep/;
 my @keys=qw/maj min dev
@@ -18,10 +19,7 @@ d_ios d_merges d_sect d_msecs
 f_ios f_msecs/;
 open my $fh_diskstats, "/proc/diskstats" or die;
 open my $fh_meminfo, "/proc/meminfo" or die;
-my %first;
-my $first_timestamp;
-my %latest;
-my $latest_timestamp;
+my ($first, $latest);
 my $interval=1;
 my @skip_devices;
 foreach my $arg (@ARGV) {
@@ -45,6 +43,7 @@ sub print_diff {
 		print "\n";
 	}
 	foreach my $dev (sort keys %{$prev}) {
+		next unless exists $curr->{$dev};
 		foreach my $key (@keys) {
 			my $len = 5; $len = length($key)+1 if length($key) > $len;
 			$len=10 if $key eq "dev";
@@ -64,16 +63,14 @@ sub print_diff {
 	}
 }
 $SIG{INT} = sub {
-	if ($first_timestamp ne $latest_timestamp) {
-		print "\nTOTAL [$first_timestamp - $latest_timestamp]:\n";
-		print_diff(\%first, \%latest);
+	if ($first && $latest && $first != $latest) {
+		print "\nTOTAL [$first->{timestamp} - $latest->{timestamp}]:\n";
+		print_diff($first->{devices}, $latest->{devices});
 	}
 	exit 0;
 };
 while (1) {
 	my $timestamp = strftime('%H:%M:%S', localtime);
-	$latest_timestamp=$timestamp;
-	$first_timestamp=$timestamp unless $first_timestamp;
 	print $timestamp;
 	while (<$fh_meminfo>) {
 		chomp;
@@ -104,10 +101,11 @@ while (1) {
 		next if $skip;
 		$curr{$entry{"dev"}}=\%entry;
 	}
-	print_diff(\%latest, \%curr);
+	print_diff($latest->{devices}, \%curr) if $latest;
 	print "\n";
-	%latest=%curr;
-	%first=%curr unless %first;
+	STDOUT->flush;
+	$latest = { timestamp => $timestamp, devices => \%curr };
+	$first //= $latest;
 	seek($fh_diskstats,0,0);
 	seek($fh_meminfo,0,0);
 	sleep($interval);
