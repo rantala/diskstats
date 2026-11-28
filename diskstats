@@ -8,6 +8,7 @@
 use strict;
 use warnings;
 use Data::Dumper; $Data::Dumper::Sortkeys=1;
+use IO::Handle;
 use POSIX qw/strftime/;
 #use Time::HiRes qw/sleep/;
 my @keys=qw/maj min dev
@@ -107,6 +108,7 @@ while (1) {
 	}
 	print_diff(\%latest, \%curr);
 	print "\n";
+	STDOUT->flush;
 	%latest=%curr;
 	%first=%curr unless %first;
 	seek($fh_diskstats,0,0);
